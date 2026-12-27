@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10131f" />
+  <meta name="description" content="A clean, responsive calculator for everyday math." />
+  <title>Nova Calculator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #f7f8ff; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: radial-gradient(circle at 15% 15%, #27345c 0, transparent 35%), radial-gradient(circle at 85% 85%, #38254f 0, transparent 35%), #10131f; }
+    .calculator { width: min(100%, 370px); padding: 24px; border: 1px solid #ffffff20; border-radius: 28px; background: #171b2bdc; box-shadow: 0 24px 80px #0008; backdrop-filter: blur(18px); }
+    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom: 22px; }
+    .brand { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color:#aab4d4; font-weight:700; }
+    .status { font-size:11px; color:#91e7c0; }
+    .screen { min-height: 112px; display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-end; padding: 16px 4px 22px; overflow:hidden; }
+    #expression { min-height: 24px; color:#9ba5c5; font-size:15px; overflow-wrap:anywhere; }
+    #display { width:100%; text-align:right; font-size: clamp(34px, 10vw, 48px); font-weight:600; letter-spacing:-.04em; overflow-wrap:anywhere; }
+    .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+    button { border:0; min-height:64px; border-radius:18px; color:#f7f8ff; background:#252b40; font-size:20px; font-weight:600; cursor:pointer; transition:transform .12s, background .12s; }
+    button:hover { background:#343c58; } button:active { transform:scale(.95); }
+    button.utility { color:#b9c5e8; background:#303750; }
+    button.operator { color:#b9a7ff; background:#332d50; }
+    button.equals { color:#111426; background:linear-gradient(135deg,#a99aff,#7de2cf); }
+    button.zero { grid-column:span 2; }
+    .hint { margin:18px 0 0; text-align:center; color:#7e89a9; font-size:11px; }
+    @media (max-width:380px) { .calculator{padding:18px} button{min-height:58px;border-radius:15px} .keys{gap:8px} }
+  </style>
+</head>
+<body>
+  <main class="calculator" aria-label="Calculator">
+    <header class="top"><span class="brand">Nova / Calculator</span><span class="status">● Ready</span></header>
+    <section class="screen" aria-live="polite">
+      <div id="expression"></div>
+      <div id="display">0</div>
+    </section>
+    <section class="keys" aria-label="Calculator keys">
+      <button class="utility" data-action="clear">AC</button>
+      <button class="utility" data-action="delete" aria-label="Delete">⌫</button>
+      <button class="utility" data-value="%">%</button>
+      <button class="operator" data-value="÷">÷</button>
+      <button data-value="7">7</button><button data-value="8">8</button><button data-value="9">9</button><button class="operator" data-value="×">×</button>
+      <button data-value="4">4</button><button data-value="5">5</button><button data-value="6">6</button><button class="operator" data-value="−">−</button>
+      <button data-value="1">1</button><button data-value="2">2</button><button data-value="3">3</button><button class="operator" data-value="+">+</button>
+      <button class="zero" data-value="0">0</button><button data-value=".">.</button><button class="equals" data-action="equals">=</button>
+    </section>
+    <p class="hint">Keyboard supported · Clear with Escape</p>
+  </main>
+  <script>
+    const display = document.querySelector('#display');
+    const expression = document.querySelector('#expression');
+    let current = '0', stored = null, operator = null, fresh = false;
+    const render = () => { display.textContent = current; };
+    function input(value) {
+      if (/^[0-9]$/.test(value)) {
+        if (fresh || current === '0' || current === 'Error') current = value;
+        else if (current.length < 14) current += value;
+        fresh = false;
+      } else if (value === '.') {
+        if (fresh || current === 'Error') { current = '0.'; fresh = false; }
+        else if (!current.includes('.')) current += '.';
+      } else if (value === '%') {
+        current = String(Number(current) / 100); fresh = true;
+      } else {
+        chooseOperator(value);
+      }
+      render();
+    }
+    function chooseOperator(next) {
+      if (current === 'Error') return;
+      if (operator && !fresh) calculate();
+      stored = Number(current); operator = next; fresh = true;
+      expression.textContent = current + ' ' + next;
+    }
+    function calculate() {
+      if (operator === null || stored === null) return;
+      const a = stored, b = Number(current); let result;
+      switch (operator) {
+        case '+': result = a + b; break;
+        case '−': result = a - b; break;
+        case '×': result = a * b; break;
+        case '÷': result = b === 0 ? NaN : a / b; break;
+      }
+      expression.textContent = a + ' ' + operator + ' ' + b + ' =';
+      current = Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'Error';
+      stored = null; operator = null; fresh = true; render();
+    }
+    function clear() { current = '0'; stored = null; operator = null; fresh = false; expression.textContent = ''; render(); }
+    function removeLast() { if (fresh || current === 'Error') { current = '0'; fresh = false; } else current = current.length > 1 ? current.slice(0,-1) : '0'; render(); }
+    document.querySelector('.keys').addEventListener('click', event => {
+      const button = event.target.closest('button'); if (!button) return;
+      if (button.dataset.action === 'clear') clear();
+      else if (button.dataset.action === 'delete') removeLast();
+      else if (button.dataset.action === 'equals') calculate();
+      else input(button.dataset.value);
+    });
+    document.addEventListener('keydown', event => {
+      if (/^[0-9.]$/.test(event.key)) input(event.key);
+      else if (event.key === '+') input('+');
+      else if (event.key === '-') input('−');
+      else if (event.key === '*') input('×');
+      else if (event.key === '/') { event.preventDefault(); input('÷'); }
+      else if (event.key === '%') input('%');
+      else if (event.key === 'Enter' || event.key === '=') { event.preventDefault(); calculate(); }
+      else if (event.key === 'Backspace') removeLast();
+      else if (event.key === 'Escape') clear();
+    });
+  </script>
+</body>
+</html>
